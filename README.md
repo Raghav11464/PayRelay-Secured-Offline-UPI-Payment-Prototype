@@ -19,7 +19,7 @@
    - [Persistence Strategy (H2 Relational Database)](#persistence-strategy-h2-relational-database)
 5. [REST API & Dashboard Button Mapping](#rest-api--dashboard-button-mapping)
 6. [Dashboard Screenshots (Live Demo Flow)](#dashboard-screenshots-live-demo-flow)
-7. [Quick Start](#quick-start)
+7. [How to Run & Test Locally](#how-to-run--test-locally)
 8. [Concurrency & Security Tests (`IdempotencyConcurrencyTest`)](#concurrency--security-tests-idempotencyconcurrencytest)
 9. [Project Structure](#project-structure)
 10. [Production Hardening & Conceptual Limitations](#production-hardening--conceptual-limitations)
@@ -237,12 +237,20 @@ After injecting an encrypted ₹2000.00 payment (`alice@demo → bob@demo`), run
 
 ---
 
-## Quick Start
+## How to Run & Test Locally
 
-### Prerequisites
-- **JDK 17+** (`java -version`). No external database, Redis, or pre-installed Maven required (Maven Wrapper included).
+### 1. Prerequisites
+- **JDK 17 or newer** installed (`java -version`).
+- No external database, Redis, or global Maven installation is required—the project embeds **H2** and includes the Maven Wrapper (`mvnw` / `mvnw.cmd`).
 
-### Run the Server
+### 2. Clone & Build
+
+```bash
+git clone https://github.com/<your-username>/<your-repo-name>.git
+cd <your-repo-name>
+```
+
+### 3. Run the Spring Boot Server
 
 ```bash
 # macOS / Linux
@@ -252,19 +260,37 @@ After injecting an encrypted ₹2000.00 payment (`alice@demo → bob@demo`), run
 mvnw.cmd spring-boot:run
 ```
 
-Open **`http://localhost:8080`** to interact with the dark backend server console and step through **Inject → Gossip → Bridges Upload → Reset**.
+Wait for `Started UpiMeshApplication in X.XXX seconds` on port `8080`, then open:
+- **Backend Server Console:** `http://localhost:8080` — Click **Inject into Mesh** → **Run Gossip Round** → **Bridges Upload to Backend** → **Reset Mesh + Cache** to watch live packet propagation, concurrent deduplication, and ledger settlement.
+- **H2 Database Console (optional):** `http://localhost:8080/h2-console` (JDBC URL: `jdbc:h2:mem:upimesh`, Username: `sa`, Password: *(empty)*).
+
+Press `Ctrl+C` in the terminal to stop the server.
+
+### 4. Run the JUnit Concurrency & Idempotency Tests
+
+```bash
+# Run the full test suite (macOS / Linux)
+./mvnw test
+
+# Run the full test suite (Windows)
+mvnw.cmd test
+
+# Run only the multithreaded 3-bridge race-condition test
+./mvnw test -Dtest=IdempotencyConcurrencyTest#singlePacketDeliveredByThreeBridgesSettlesExactlyOnce
+```
+
+### 5. Build a Standalone JAR (Optional)
+
+```bash
+./mvnw clean package
+java -jar target/payrelay-0.0.1-SNAPSHOT.jar
+```
 
 ---
 
 ## Concurrency & Security Tests (`IdempotencyConcurrencyTest`)
 
-Run the JUnit 5 test suite:
-
-```bash
-./mvnw test
-# or on Windows:
-mvnw.cmd test
-```
+The JUnit 5 suite in `IdempotencyConcurrencyTest` validates encryption, business rules, and race-condition safety.
 
 ### How Race-Condition Testing Works
 Simply spawning threads in a loop does not guarantee thread collision—Thread 1 may finish before Thread 2 begins. `IdempotencyConcurrencyTest` uses a fixed `ExecutorService` thread pool (`3` threads) synchronized by a **`CountDownLatch(1)`** barrier: all worker threads block at `start.await()` and release at the exact same instant via `start.countDown()` to submit the identical encrypted `MeshPacket` concurrently.
