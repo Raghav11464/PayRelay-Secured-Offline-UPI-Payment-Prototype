@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PayRelay — Secure Offline UPI Payment Prototype</title>
+    <style>
+        :root {
+            --bg-root: #070a0f;
+            --bg-panel: #0d1117;
+            --bg-elevated: #131922;
+            --bg-terminal: #04070b;
+            --border-subtle: #212936;
+            --border-strong: #303a4b;
+            --text-primary: #e6edf3;
+            --text-muted: #8b949e;
+            --accent-blue: #58a6ff;
+            --accent-green: #3fb950;
+            --accent-amber: #d29922;
+            --accent-red: #f85149;
+            --mono: 'JetBrains Mono', 'Fira Code', 'Consolas', 'Monaco', monospace;
+            --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: var(--sans);
+            margin: 0;
+            padding: 24px;
+            background: radial-gradient(circle at top right, #0f1724 0%, var(--bg-root) 55%);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        .container { max-width: 1240px; margin: 0 auto; }
+
+        /* Server Header Bar */
+        .server-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 18px 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 22px;
+            color: #f0f6fc;
+            letter-spacing: -0.02em;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .subtitle {
+            margin: 6px 0 0 0;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .server-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-pill {
+            font-family: var(--mono);
+            font-size: 11px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border-strong);
+            background: var(--bg-elevated);
+            color: var(--text-muted);
+        }
+
+        .status-pill.online {
+            border-color: rgba(63, 185, 80, 0.45);
+            background: rgba(46, 160, 67, 0.14);
+            color: #7ee787;
+        }
+
+        .status-pill.active-call {
+            border-color: rgba(88, 166, 255, 0.45);
+            background: rgba(31, 111, 235, 0.14);
+            color: #79c0ff;
+        }
+
+        h2 {
+            color: var(--accent-blue);
+            font-size: 15px;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-subtle);
+            padding-bottom: 8px;
+            margin: 0 0 14px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        h3 {
+            margin-top: 0;
+            margin-bottom: 14px;
+            font-size: 15px;
+            color: #f0f6fc;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .endpoint-tag {
+            font-family: var(--mono);
+            font-size: 11px;
+            font-weight: 500;
+            color: #79c0ff;
+            background: rgba(31, 111, 235, 0.12);
+            border: 1px solid rgba(88, 166, 255, 0.25);
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .endpoint-tag.post {
+            color: #7ee787;
+            background: rgba(46, 160, 67, 0.12);
+            border-color: rgba(63, 185, 80, 0.28);
+        }
+
+        .endpoint-tag.warn {
+            color: #f0883e;
+            background: rgba(218, 54, 51, 0.12);
+            border-color: rgba(248, 81, 73, 0.28);
+        }
+
+        .grid { display: grid; gap: 16px; }
+        .grid-2 { grid-template-columns: 1fr 1fr; }
+        @media (max-width: 900px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-subtle);
+            border-radius: 10px;
+            padding: 16px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+        }
+
+        .controls {
+            background: var(--bg-panel);
+            padding: 18px 20px;
+            border-radius: 10px;
+            border: 1px solid var(--border-subtle);
+            margin-bottom: 16px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+        }
+
+        .step-row {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-top: 10px;
+        }
+
+        .step-row-header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .step-row-inline {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .step-num {
+            display: inline-block;
+            background: #1f6feb;
+            color: white;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            text-align: center;
+            line-height: 22px;
+            font-size: 12px;
+            font-weight: 700;
+            margin-right: 8px;
+            font-family: var(--mono);
+        }
+
+        .device {
+            border: 1px solid var(--border-subtle);
+            border-radius: 6px;
+            padding: 11px 12px;
+            margin-bottom: 8px;
+            background: var(--bg-elevated);
+            transition: border-color 0.15s ease;
+        }
+
+        .device.bridge {
+            border-color: rgba(46, 160, 67, 0.55);
+            background: rgba(5, 46, 22, 0.45);
+        }
+
+        .device.offline { opacity: 0.9; }
+
+        .badge {
+            display: inline-block;
+            font-family: var(--mono);
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 600;
+            margin-left: 8px;
+        }
+
+        .badge-online { background: #2ea043; color: white; }
+        .badge-offline { background: #30363d; color: #c9d1d9; }
+
+        .packet-id {
+            font-family: var(--mono);
+            font-size: 11px;
+            background: #1b222c;
+            border: 1px solid var(--border-strong);
+            color: #a5d6ff;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin: 4px 4px 0 0;
+            display: inline-block;
+        }
+
+        button {
+            background: #238636;
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            margin: 4px 4px 4px 0;
+            transition: background 0.15s ease, transform 0.05s ease;
+        }
+
+        button:hover { background: #2ea043; }
+        button:active { transform: translateY(1px); }
+        button.danger { background: #b62324; }
+        button.danger:hover { background: #da3633; }
+        button.secondary { background: #1f6feb; }
+        button.secondary:hover { background: #388bfd; }
+
+        input, select {
+            background: var(--bg-root);
+            color: var(--text-primary);
+            border: 1px solid var(--border-strong);
+            border-radius: 5px;
+            padding: 6px 10px;
+            font-size: 13px;
+            font-family: var(--mono);
+            margin: 4px 4px 4px 0;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td {
+            text-align: left;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        th {
+            color: var(--text-muted);
+            font-family: var(--mono);
+            font-weight: 600;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
+
+        .status-SETTLED { color: #56d364; font-family: var(--mono); font-weight: 600; }
+        .status-REJECTED { color: #f85149; font-family: var(--mono); font-weight: 600; }
+        .status-DUPLICATE_DROPPED { color: #d29922; font-family: var(--mono); font-weight: 600; }
+        .status-INVALID { color: #f85149; font-family: var(--mono); font-weight: 600; }
+
+        #log {
+            background: var(--bg-terminal);
+            color: #7ee787;
+            padding: 14px;
+            border-radius: 6px;
+            font-family: var(--mono);
+            font-size: 12px;
+            line-height: 1.5;
+            height: 240px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            border: 1px solid var(--border-strong);
+            box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.45);
+        }
+
+        .balance { font-family: var(--mono); color: #56d364; font-weight: 600; }
+        .small { font-size: 12px; color: var(--text-muted); }
+        .mono { font-family: var(--mono); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="server-header">
+        <div>
+            <h1>📡 PayRelay — Secure Offline UPI Payment Prototype</h1>
+            <p class="subtitle">
+                Spring Boot settlement &amp; mesh-relay server console. Trigger REST endpoints below and inspect live state &amp; server output.
+            </p>
+        </div>
+        <div class="server-meta">
+            <span class="status-pill online">● SERVER UP :8080</span>
+            <span class="status-pill">RSA-2048 OAEP + AES-256-GCM</span>
+            <span class="status-pill">H2 JPA Ledger</span>
+            <span class="status-pill active-call" id="lastEndpointBadge">READY</span>
+        </div>
+    </div>
+
+    <div class="controls">
+        <h3>
+            <span>🎬 Backend API Trigger Console</span>
+            <span class="small mono">Interactive Spring Boot REST Controls</span>
+        </h3>
+
+        <div class="step-row">
+            <div class="step-row-header">
+                <div>
+                    <span class="step-num">1</span><strong>Compose payment</strong>
+                    <span class="small">(simulates offline sender phone encryption &amp; injection)</span>
+                </div>
+                <span class="endpoint-tag post">POST /api/demo/send</span>
+            </div>
+            <div>
+                <select id="senderVpa">
+                    <option>alice@demo</option>
+                    <option>bob@demo</option>
+                    <option>carol@demo</option>
+                </select>
+                →
+                <select id="receiverVpa">
+                    <option>bob@demo</option>
+                    <option>carol@demo</option>
+                    <option>alice@demo</option>
+                    <option>dave@demo</option>
+                </select>
+                ₹<input type="number" id="amount" value="500" style="width: 100px">
+                PIN <input type="text" id="pin" value="1234" style="width: 80px" maxlength="4">
+                <button onclick="sendPacket()">📤 Inject into Mesh</button>
+            </div>
+        </div>
+
+        <div class="step-row">
+            <div class="step-row-inline">
+                <div>
+                    <span class="step-num">2</span><strong>Gossip</strong> — packets hop device-to-device
+                    <button class="secondary" onclick="gossip()">🔄 Run Gossip Round</button>
+                </div>
+                <span class="endpoint-tag post">POST /api/mesh/gossip</span>
+            </div>
+        </div>
+
+        <div class="step-row">
+            <div class="step-row-inline">
+                <div>
+                    <span class="step-num">3</span><strong>Bridge node walks outside, hits 4G</strong>
+                    <button class="secondary" onclick="flushBridges()">📡 Bridges Upload to Backend</button>
+                    <span class="small">(parallel — exercises idempotency)</span>
+                </div>
+                <span class="endpoint-tag post">POST /api/mesh/flush → /api/bridge/ingest</span>
+            </div>
+        </div>
+
+        <div class="step-row">
+            <div class="step-row-inline">
+                <div>
+                    <button class="danger" onclick="resetMesh()">🗑 Reset Mesh + Cache</button>
+                    <span class="small">Clears virtual device queues and in-memory idempotency cache</span>
+                </div>
+                <span class="endpoint-tag warn">POST /api/mesh/reset</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-2">
+        <div class="card">
+            <h2>
+                <span>📱 Mesh Devices</span>
+                <span class="endpoint-tag">GET /api/mesh/state</span>
+            </h2>
+            <div id="devices"></div>
+        </div>
+
+        <div class="card">
+            <h2>
+                <span>🏦 Account Balances</span>
+                <span class="endpoint-tag">GET /api/accounts</span>
+            </h2>
+            <table id="accounts-table">
+                <thead><tr><th>VPA</th><th>Holder</th><th>Balance</th></tr></thead>
+                <tbody></tbody>
+            </table>
+            <p class="small mono" id="cacheInfo" style="margin-top: 12px"></p>
+        </div>
+    </div>
+
+    <div class="card" style="margin-top: 16px">
+        <h2>
+            <span>📜 Transaction Ledger</span>
+            <span class="endpoint-tag">GET /api/transactions</span>
+        </h2>
+        <table id="tx-table">
+            <thead><tr>
+                <th>ID</th><th>From</th><th>To</th><th>Amount</th>
+                <th>Status</th><th>Bridge</th><th>Hops</th><th>Settled</th>
+            </tr></thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <div class="card" style="margin-top: 16px">
+        <h2>
+            <span>🪵 Server Output &amp; Activity Log</span>
+            <span class="small mono">stdout · HTTP responses</span>
+        </h2>
+        <div id="log"></div>
+    </div>
+</div>
+
+<script>
+function log(msg) {
+    const el = document.getElementById('log');
+    el.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg + '\n' + el.textContent;
+}
+
+function setEndpointStatus(label) {
+    const badge = document.getElementById('lastEndpointBadge');
+    if (badge) badge.textContent = label;
+}
+
+async function refresh() {
+    // Mesh state
+    const m = await fetch('/api/mesh/state').then(r => r.json());
+    const devicesDiv = document.getElementById('devices');
+    devicesDiv.innerHTML = m.devices.map(d => `
+        <div class="device ${d.hasInternet ? 'bridge' : 'offline'}">
+            <strong>${d.deviceId}</strong>
+            <span class="badge ${d.hasInternet ? 'badge-online' : 'badge-offline'}">
+                ${d.hasInternet ? '🌐 4G' : '🚫 OFFLINE'}
+            </span>
+            <span class="small mono" style="margin-left: 6px">holding ${d.packetCount} packet(s)</span>
+            <div>${d.packetIds.map(id => `<span class="packet-id">${id}</span>`).join('')}</div>
+        </div>
+    `).join('');
+    document.getElementById('cacheInfo').textContent =
+        `Idempotency cache size (ConcurrentHashMap): ${m.idempotencyCacheSize}`;
+
+    // Accounts
+    const accs = await fetch('/api/accounts').then(r => r.json());
+    document.querySelector('#accounts-table tbody').innerHTML = accs.map(a => `
+        <tr><td class="mono">${a.vpa}</td><td>${a.holderName}</td>
+            <td class="balance">₹${parseFloat(a.balance).toFixed(2)}</td></tr>
+    `).join('');
+
+    // Transactions
+    const txs = await fetch('/api/transactions').then(r => r.json());
+    document.querySelector('#tx-table tbody').innerHTML = txs.map(t => `
+        <tr>
+            <td class="mono">${t.id}</td><td class="mono">${t.senderVpa}</td><td class="mono">${t.receiverVpa}</td>
+            <td class="balance">₹${parseFloat(t.amount).toFixed(2)}</td>
+            <td class="status-${t.status}">${t.status}</td>
+            <td class="mono">${t.bridgeNodeId}</td><td class="mono">${t.hopCount}</td>
+            <td class="small mono">${new Date(t.settledAt).toLocaleTimeString()}</td>
+        </tr>
+    `).join('');
+}
+
+async function sendPacket() {
+    const body = {
+        senderVpa: document.getElementById('senderVpa').value,
+        receiverVpa: document.getElementById('receiverVpa').value,
+        amount: parseFloat(document.getElementById('amount').value),
+        pin: document.getElementById('pin').value,
+        ttl: 5,
+        startDevice: 'phone-alice'
+    };
+    const res = await fetch('/api/demo/send', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(body)
+    });
+    const r = await res.json();
+    setEndpointStatus(`POST /api/demo/send → ${res.status}`);
+    log(`→ POST /api/demo/send [${res.status}]\n` +
+        `  📤 Packet ${r.packetId.substring(0,8)} encrypted & injected at ${r.injectedAt} (TTL ${r.ttl})\n` +
+        `  ciphertext (truncated): ${r.ciphertextPreview}`);
+    refresh();
+}
+
+async function gossip() {
+    const res = await fetch('/api/mesh/gossip', {method: 'POST'});
+    const r = await res.json();
+    setEndpointStatus(`POST /api/mesh/gossip → ${res.status}`);
+    log(`→ POST /api/mesh/gossip [${res.status}]\n` +
+        `  🔄 Gossip: ${r.transfers} transfer(s) — ${JSON.stringify(r.deviceCounts)}`);
+    refresh();
+}
+
+async function flushBridges() {
+    const res = await fetch('/api/mesh/flush', {method: 'POST'});
+    const r = await res.json();
+    setEndpointStatus(`POST /api/mesh/flush → ${res.status}`);
+    const details = r.results.map(item =>
+        `  📡 ${item.bridgeNode} packet ${item.packetId} → ${item.outcome}` +
+        (item.transactionId && item.transactionId !== -1 ? ` [txId=${item.transactionId}]` : '') +
+        (item.reason ? ` (${item.reason})` : '')
+    );
+    log([`→ POST /api/mesh/flush [${res.status}] (${r.uploadsAttempted} bridge upload(s))`, ...details].join('\n'));
+    refresh();
+}
+
+async function resetMesh() {
+    const res = await fetch('/api/mesh/reset', {method: 'POST'});
+    const r = await res.json();
+    setEndpointStatus(`POST /api/mesh/reset → ${res.status}`);
+    log(`→ POST /api/mesh/reset [${res.status}] ${r.status || 'mesh + idempotency cache cleared'}`);
+    refresh();
+}
+
+log('PayRelay Spring Boot server console initialized. Polling /api/mesh/state, /api/accounts, /api/transactions every 3s.');
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
